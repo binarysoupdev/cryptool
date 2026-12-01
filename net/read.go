@@ -1,4 +1,4 @@
-package conn
+package net
 
 import (
 	"encoding/binary"
@@ -18,7 +18,7 @@ func (c Conn) ReadMessage() ([]byte, error) {
 		return nil, errors.Chain(err, "error reading message")
 	}
 
-	if c.crypt.IsNil() {
+	if !c.IsEncrypted() {
 		return msg, nil
 	}
 

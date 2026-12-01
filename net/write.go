@@ -1,4 +1,4 @@
-package conn
+package net
 
 import (
 	"encoding/binary"
@@ -6,13 +6,13 @@ import (
 	"github.com/binarysoupdev/go-extensions/errors"
 )
 
-func (c Conn) SendMessage(msg []byte) error {
+func (c Conn) WriteMessage(msg []byte) error {
 	_, err := c.Write(msg)
 	return err
 }
 
 func (c Conn) Write(b []byte) (int, error) {
-	if !c.crypt.IsNil() {
+	if c.IsEncrypted() {
 		b = c.crypt.Encrypt(b)
 	}
 
