@@ -12,6 +12,7 @@ import (
 const CHALLENGE_SIZE = 256
 
 type Handler func(clientID int, c Conn)
+type ErrorHandler func(err error)
 
 type Host struct {
 	net.Listener
@@ -30,13 +31,14 @@ func StartSecureHost(port string, password string) (Host, error) {
 	}, nil
 }
 
-func (h Host) Listen(handle Handler, maxClients int) {
+func (h Host) Listen(maxClients int, handle Handler, errHandle ErrorHandler) {
 	clients := make(chan struct{}, maxClients)
 	clientID := 0
 
 	for {
 		c, err := h.waitForClient()
 		if err != nil {
+			errHandle(err)
 			continue
 		}
 
