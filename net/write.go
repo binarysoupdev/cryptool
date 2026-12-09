@@ -2,8 +2,6 @@ package net
 
 import (
 	"encoding/binary"
-
-	"github.com/binarysoupdev/go-extensions/errors"
 )
 
 func (c Conn) WriteMessage(msg []byte) error {
@@ -12,21 +10,21 @@ func (c Conn) WriteMessage(msg []byte) error {
 }
 
 func (c Conn) Write(b []byte) (int, error) {
-	if c.IsEncrypted() {
+	if !c.crypt.IsNil() {
 		b = c.crypt.Encrypt(b)
 	}
 
 	header := make([]byte, 4)
-	binary.BigEndian.PutUint32(header, uint32(len(b)))
+	binary.BigEndian.PutUint16(header, uint16(len(b)))
 
 	_, err := c.Conn.Write(header)
 	if err != nil {
-		return 0, errors.Chain(err, "error writing header")
+		return 0, err
 	}
 
 	n, err := c.Conn.Write(b)
 	if err != nil {
-		return 0, errors.Chain(err, "error writing message")
+		return 0, err
 	}
 
 	return n, nil

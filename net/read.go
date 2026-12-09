@@ -3,28 +3,26 @@ package net
 import (
 	"encoding/binary"
 	"io"
-
-	"github.com/binarysoupdev/go-extensions/errors"
 )
 
 func (c Conn) ReadMessage() ([]byte, error) {
-	header := make([]byte, 4)
+	header := make([]byte, 2)
 	if _, err := io.ReadFull(c.Conn, header); err != nil {
-		return nil, errors.Chain(err, "error reading header")
+		return nil, err
 	}
 
-	msg := make([]byte, int(binary.BigEndian.Uint32(header)))
+	msg := make([]byte, binary.BigEndian.Uint32(header))
 	if _, err := io.ReadFull(c.Conn, msg); err != nil {
-		return nil, errors.Chain(err, "error reading message")
+		return nil, err
 	}
 
-	if !c.IsEncrypted() {
+	if c.crypt.IsNil() {
 		return msg, nil
 	}
 
 	plaintext, err := c.crypt.Decrypt(msg)
 	if err != nil {
-		return nil, errors.Chain(err, "error decrypting message")
+		return nil, err
 	}
 
 	return plaintext, nil
