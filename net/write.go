@@ -14,7 +14,7 @@ func (c Conn) Write(b []byte) (int, error) {
 		b = c.crypt.Encrypt(b)
 	}
 
-	header := make([]byte, 4)
+	header := make([]byte, 2)
 	binary.BigEndian.PutUint16(header, uint16(len(b)))
 
 	_, err := c.Conn.Write(header)

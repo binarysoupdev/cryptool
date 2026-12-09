@@ -11,7 +11,7 @@ func (c Conn) ReadMessage() ([]byte, error) {
 		return nil, err
 	}
 
-	msg := make([]byte, binary.BigEndian.Uint32(header))
+	msg := make([]byte, binary.BigEndian.Uint16(header))
 	if _, err := io.ReadFull(c.Conn, msg); err != nil {
 		return nil, err
 	}
