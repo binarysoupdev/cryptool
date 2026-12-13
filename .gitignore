@@ -1,5 +1,7 @@
 .vscode/*
+
 cryptool
+coverage.out
 
 *.crypt
 *.key

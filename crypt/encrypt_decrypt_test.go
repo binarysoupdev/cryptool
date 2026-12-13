@@ -41,3 +41,15 @@ func TestEncryptDecryptWrongKey(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "message authentication failed")
 }
+
+func TestDecryptWithInvalidCiphertextLength(t *testing.T) {
+	//-- arrange
+	CIPHERTEXT := []byte{0, 0}
+	c, _ := crypt.NewFromPassword("Password123!")
+
+	//-- act
+	_, res := c.Decrypt(CIPHERTEXT)
+
+	//-- assert
+	require.ErrorContains(t, res, "invalid ciphertext length")
+}
