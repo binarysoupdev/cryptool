@@ -103,9 +103,9 @@ func TestEncodeDecodeWithCorrectKey(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = c.NewDecoder(buffer).Decode(b)
+	require.NoError(t, err)
 
 	//-- assert
-	require.NoError(t, err)
 	assert.Equal(t, BYTES, b)
 }
 
@@ -145,8 +145,8 @@ func TestEncodeDecodeWithPartialDecode(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = c.NewDecoder(buffer).Decode(b)
+	require.NoError(t, err)
 
 	//-- assert
-	require.NoError(t, err)
 	assert.Equal(t, BYTES[:len(b)], b)
 }
