@@ -25,7 +25,7 @@ func (c Crypt) NewDecoder(r io.Reader) *Decoder {
 //
 // May buffer extra decrypted bytes if b is too small.
 // Further bytes read from the buffer are NOT included in the return count, as they are not consumed from the reader.
-func (r *Decoder) Decode(b []byte) (int, error) {
+func (r *Decoder) Read(b []byte) (int, error) {
 	n, m, err := r.readBuffer(b)
 	if err != nil {
 		return n, err
@@ -35,7 +35,7 @@ func (r *Decoder) Decode(b []byte) (int, error) {
 		return n, nil
 	}
 
-	n2, err := r.Decode(b[m:])
+	n2, err := r.Read(b[m:])
 	return n + n2, err
 }
 

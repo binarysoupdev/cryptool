@@ -22,7 +22,7 @@ func (c Crypt) NewEncoder(w io.Writer) *Encoder {
 
 // Encrypts and writes the contents of b to the writer.
 // Returns the number of actual bytes written after encoding, which may exceed the length of b.
-func (w Encoder) Encode(b []byte) (int, error) {
+func (w Encoder) Write(b []byte) (int, error) {
 	if len(b) <= ENCODER_BLOCK_SIZE {
 		return w.writeBlock(b)
 	}
@@ -32,7 +32,7 @@ func (w Encoder) Encode(b []byte) (int, error) {
 		return n, err
 	}
 
-	m, err := w.Encode(b[ENCODER_BLOCK_SIZE:])
+	m, err := w.Write(b[ENCODER_BLOCK_SIZE:])
 	return m + n, err
 }
 

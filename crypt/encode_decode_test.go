@@ -2,6 +2,7 @@ package crypt_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"math/rand"
 	"testing"
@@ -60,7 +61,7 @@ func TestEncodeWhereWriterReturnsErrorReturnsErrorAndBytesWritten(t *testing.T) 
 	c, _ := crypt.NewFromPassword("Password123!")
 
 	//-- act
-	n, res := c.NewEncoder(w).Encode(BYTES)
+	n, res := c.NewEncoder(w).Write(BYTES)
 
 	//-- assert
 	require.Equal(t, res, w.Error)
@@ -75,13 +76,13 @@ func TestDecodeWhereReaderReturnsErrorReturnsErrorAndBytesRead(t *testing.T) {
 	buf := bytes.Buffer{}
 	c, _ := crypt.NewFromPassword("Password123!")
 
-	_, err := c.NewEncoder(&buf).Encode(BYTES)
+	_, err := c.NewEncoder(&buf).Write(BYTES)
 	require.NoError(t, err)
 
 	r := newLimitBuffer(50, buf)
 
 	//-- act
-	n, res := c.NewDecoder(r).Decode(BYTES)
+	n, res := c.NewDecoder(r).Read(BYTES)
 
 	//-- assert
 	require.Equal(t, res, r.Error)
@@ -99,10 +100,10 @@ func TestEncodeDecodeWithCorrectKey(t *testing.T) {
 	c, _ := crypt.NewFromPassword("Password123!")
 
 	//-- act
-	_, err := c.NewEncoder(buffer).Encode(BYTES)
+	_, err := c.NewEncoder(buffer).Write(BYTES)
 	require.NoError(t, err)
 
-	_, err = c.NewDecoder(buffer).Decode(b)
+	_, err = c.NewDecoder(buffer).Read(b)
 	require.NoError(t, err)
 
 	//-- assert
@@ -121,10 +122,10 @@ func TestEncodeDecodeWithIncorrectKeyReturnsError(t *testing.T) {
 	c2, _ := crypt.NewFromPassword("Password123!x")
 
 	//-- act
-	_, err := c1.NewEncoder(buffer).Encode(BYTES)
+	_, err := c1.NewEncoder(buffer).Write(BYTES)
 	require.NoError(t, err)
 
-	_, err = c2.NewDecoder(buffer).Decode(b)
+	_, err = c2.NewDecoder(buffer).Read(b)
 
 	//-- assert
 	require.ErrorContains(t, err, "message authentication failed")
@@ -141,12 +142,35 @@ func TestEncodeDecodeWithPartialDecode(t *testing.T) {
 	c, _ := crypt.NewFromPassword("Password123!")
 
 	//-- act
-	_, err := c.NewEncoder(buffer).Encode(BYTES)
+	_, err := c.NewEncoder(buffer).Write(BYTES)
 	require.NoError(t, err)
 
-	_, err = c.NewDecoder(buffer).Decode(b)
+	_, err = c.NewDecoder(buffer).Read(b)
 	require.NoError(t, err)
 
 	//-- assert
 	assert.Equal(t, BYTES[:len(b)], b)
+}
+
+func TestEncodeDecodeWithJSON(t *testing.T) {
+	type Data struct {
+		Foo string `json:"foo"`
+	}
+
+	//-- arrange
+	buffer := &bytes.Buffer{}
+	c, _ := crypt.NewFromPassword("Password123!")
+
+	DATA := Data{Foo: "bar"}
+	var res Data
+
+	//-- act
+	err := json.NewEncoder(c.NewEncoder(buffer)).Encode(DATA)
+	require.NoError(t, err)
+
+	err = json.NewDecoder(c.NewDecoder(buffer)).Decode(&res)
+	require.NoError(t, err)
+
+	//-- assert
+	assert.Equal(t, DATA, res)
 }
