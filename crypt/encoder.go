@@ -5,8 +5,6 @@ import (
 	"io"
 )
 
-const ENCODER_BLOCK_SIZE = 1024
-
 type Encoder struct {
 	crypt  Crypt
 	writer io.Writer
@@ -20,33 +18,30 @@ func (c Crypt) NewEncoder(w io.Writer) *Encoder {
 	}
 }
 
-// Encrypts and writes the contents of b to the writer.
-// Returns the number of actual bytes written after encoding, which may exceed the length of b.
+// Write the contents of b to the conn as encrypted message blocks.
+// Returns the number of plaintext bytes consumed from b, not the number written to the writer.
 func (w Encoder) Write(b []byte) (int, error) {
-	if len(b) <= ENCODER_BLOCK_SIZE {
+	const BLOCK_SIZE = 512
+
+	if len(b) <= BLOCK_SIZE {
 		return w.writeBlock(b)
 	}
 
-	n, err := w.writeBlock(b[:ENCODER_BLOCK_SIZE])
+	n, err := w.writeBlock(b[:BLOCK_SIZE])
 	if err != nil {
 		return n, err
 	}
 
-	m, err := w.Write(b[ENCODER_BLOCK_SIZE:])
+	m, err := w.Write(b[BLOCK_SIZE:])
 	return m + n, err
 }
 
-func (w Encoder) writeBlock(pt []byte) (int, error) {
-	ct := w.crypt.Encrypt(pt)
+func (w Encoder) writeBlock(plaintext []byte) (int, error) {
+	block := w.crypt.EncryptAppend(make([]byte, 2), plaintext)
+	binary.BigEndian.PutUint16(block, uint16(len(block[2:])))
 
-	header := make([]byte, 2)
-	binary.BigEndian.PutUint16(header, uint16(len(ct)))
-
-	n, err := w.writer.Write(header)
-	if err != nil {
-		return n, err
+	if _, err := w.writer.Write(block); err != nil {
+		return 0, err
 	}
-
-	m, err := w.writer.Write(ct)
-	return n + m, err
+	return len(plaintext), nil
 }

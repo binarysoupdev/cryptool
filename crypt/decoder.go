@@ -8,7 +8,9 @@ import (
 type Decoder struct {
 	crypt  Crypt
 	reader io.Reader
+
 	buffer []byte
+	ptr    []byte
 }
 
 // Create a decoder that reads from r.
@@ -20,66 +22,39 @@ func (c Crypt) NewDecoder(r io.Reader) *Decoder {
 	}
 }
 
-// Reads from the reader and copies decrypted contents to b.
-// Returns the number of actual bytes read before decoding, which may exceed the length of b.
+// Reads the next encrypted block from the reader and copies decrypted contents to b.
+// Returns the number of plaintext bytes written to b, not the number consumed from the reader.
 //
-// May buffer extra decrypted bytes if b is too small.
-// Further bytes read from the buffer are NOT included in the return count, as they are not consumed from the reader.
+// May also buffer extra decrypted bytes if b is too small.
 func (r *Decoder) Read(b []byte) (int, error) {
-	n, m, err := r.readBuffer(b)
-	if err != nil {
-		return n, err
-	}
-
-	if m >= len(b) {
-		return n, nil
-	}
-
-	n2, err := r.Read(b[m:])
-	return n + n2, err
-}
-
-func (r *Decoder) readBuffer(b []byte) (int, int, error) {
-	var n int // bytes read from the reader
-	var m int // bytes copied to b
 	var err error
 
-	if len(r.buffer) == 0 {
-		r.buffer, n, err = r.readBlock()
-		if err != nil {
-			return n, m, err
+	if len(r.ptr) == 0 {
+		if r.ptr, err = r.readBlock(); err != nil {
+			return 0, err
 		}
 	}
 
-	m = copy(b, r.buffer)
+	n := copy(b, r.ptr)
 
-	if m < len(r.buffer) {
-		r.buffer = r.buffer[m:]
+	if n < len(r.ptr) {
+		r.ptr = r.ptr[n:]
 	} else {
-		r.buffer = []byte{}
+		r.ptr = r.ptr[:0]
 	}
-
-	return n, m, nil
+	return n, nil
 }
 
-func (r Decoder) readBlock() ([]byte, int, error) {
+func (r Decoder) readBlock() ([]byte, error) {
 	header := make([]byte, 2)
-
-	n, err := io.ReadFull(r.reader, header)
-	if err != nil {
-		return nil, n, err
+	if _, err := io.ReadFull(r.reader, header); err != nil {
+		return nil, err
 	}
 
-	ct := make([]byte, binary.BigEndian.Uint16(header))
-
-	m, err := io.ReadFull(r.reader, ct)
-	if err != nil {
-		return nil, n + m, err
+	ciphertext := make([]byte, binary.BigEndian.Uint16(header))
+	if _, err := io.ReadFull(r.reader, ciphertext); err != nil {
+		return nil, err
 	}
 
-	pt, err := r.crypt.Decrypt(ct)
-	if err != nil {
-		return nil, n + m, err
-	}
-	return pt, n + m, nil
+	return r.crypt.DecryptAppend(r.buffer[:0], ciphertext)
 }

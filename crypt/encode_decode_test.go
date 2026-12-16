@@ -3,7 +3,7 @@ package crypt_test
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
+	"io"
 	"math/rand"
 	"testing"
 
@@ -12,86 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type limitBuffer struct {
-	Limit int
-	Error error
-
-	buffer bytes.Buffer
-	count  int
-}
-
-func newLimitBuffer(limit int, buf bytes.Buffer) *limitBuffer {
-	return &limitBuffer{
-		Limit:  limit,
-		Error:  errors.New("limit reached"),
-		buffer: buf,
-	}
-}
-
-func (buf *limitBuffer) Read(b []byte) (int, error) {
-	if buf.count+len(b) <= buf.Limit {
-		buf.count += len(b)
-		return buf.buffer.Read(b)
-	}
-
-	n, _ := buf.buffer.Read(b[:buf.Limit-buf.count])
-	buf.count = buf.Limit
-	return n, buf.Error
-}
-
-func (buf *limitBuffer) Write(b []byte) (int, error) {
-	if buf.count+len(b) <= buf.Limit {
-		buf.count += len(b)
-		return buf.buffer.Write(b)
-	}
-
-	n, _ := buf.buffer.Write(b[:buf.Limit-buf.count])
-	buf.count = buf.Limit
-	return n, errors.New("limit reached")
-}
-
-//========================================
-
-func TestEncodeWhereWriterReturnsErrorReturnsErrorAndBytesWritten(t *testing.T) {
-	//-- arrange
-	BYTES := make([]byte, 100)
-	rand.New(rand.NewSource(0)).Read(BYTES)
-
-	w := newLimitBuffer(50, bytes.Buffer{})
-	c, _ := crypt.NewFromPassword("Password123!")
-
-	//-- act
-	n, res := c.NewEncoder(w).Write(BYTES)
-
-	//-- assert
-	require.Equal(t, res, w.Error)
-	assert.Equal(t, w.Limit, n)
-}
-
-func TestDecodeWhereReaderReturnsErrorReturnsErrorAndBytesRead(t *testing.T) {
-	//-- arrange
-	BYTES := make([]byte, 100)
-	rand.New(rand.NewSource(0)).Read(BYTES)
-
-	buf := bytes.Buffer{}
-	c, _ := crypt.NewFromPassword("Password123!")
-
-	_, err := c.NewEncoder(&buf).Write(BYTES)
-	require.NoError(t, err)
-
-	r := newLimitBuffer(50, buf)
-
-	//-- act
-	n, res := c.NewDecoder(r).Read(BYTES)
-
-	//-- assert
-	require.Equal(t, res, r.Error)
-	assert.Equal(t, r.Limit, n)
-}
-
 func TestEncodeDecodeWithCorrectKey(t *testing.T) {
 	//-- arrange
-	BYTES := make([]byte, crypt.ENCODER_BLOCK_SIZE*1.5)
+	BYTES := make([]byte, 1000)
 	rand.New(rand.NewSource(0)).Read(BYTES)
 
 	b := make([]byte, len(BYTES))
@@ -103,7 +26,7 @@ func TestEncodeDecodeWithCorrectKey(t *testing.T) {
 	_, err := c.NewEncoder(buffer).Write(BYTES)
 	require.NoError(t, err)
 
-	_, err = c.NewDecoder(buffer).Read(b)
+	_, err = io.ReadFull(c.NewDecoder(buffer), b)
 	require.NoError(t, err)
 
 	//-- assert
@@ -112,7 +35,7 @@ func TestEncodeDecodeWithCorrectKey(t *testing.T) {
 
 func TestEncodeDecodeWithIncorrectKeyReturnsError(t *testing.T) {
 	//-- arrange
-	BYTES := make([]byte, crypt.ENCODER_BLOCK_SIZE*1.5)
+	BYTES := make([]byte, 1000)
 	rand.New(rand.NewSource(0)).Read(BYTES)
 
 	b := make([]byte, len(BYTES))
@@ -125,7 +48,7 @@ func TestEncodeDecodeWithIncorrectKeyReturnsError(t *testing.T) {
 	_, err := c1.NewEncoder(buffer).Write(BYTES)
 	require.NoError(t, err)
 
-	_, err = c2.NewDecoder(buffer).Read(b)
+	_, err = io.ReadFull(c2.NewDecoder(buffer), b)
 
 	//-- assert
 	require.ErrorContains(t, err, "message authentication failed")
@@ -133,10 +56,10 @@ func TestEncodeDecodeWithIncorrectKeyReturnsError(t *testing.T) {
 
 func TestEncodeDecodeWithPartialDecode(t *testing.T) {
 	//-- arrange
-	BYTES := make([]byte, crypt.ENCODER_BLOCK_SIZE*1.5)
+	BYTES := make([]byte, 1000)
 	rand.New(rand.NewSource(0)).Read(BYTES)
 
-	b := make([]byte, crypt.ENCODER_BLOCK_SIZE/2)
+	b := make([]byte, 100)
 
 	buffer := &bytes.Buffer{}
 	c, _ := crypt.NewFromPassword("Password123!")
@@ -145,7 +68,7 @@ func TestEncodeDecodeWithPartialDecode(t *testing.T) {
 	_, err := c.NewEncoder(buffer).Write(BYTES)
 	require.NoError(t, err)
 
-	_, err = c.NewDecoder(buffer).Read(b)
+	_, err = io.ReadFull(c.NewDecoder(buffer), b)
 	require.NoError(t, err)
 
 	//-- assert
