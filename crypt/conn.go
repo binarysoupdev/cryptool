@@ -1,18 +1,16 @@
-package conn
+package crypt
 
 import (
 	"io"
-
-	"github.com/binarysoupdev/cryptool/crypt"
 )
 
 type Conn struct {
-	decoder *crypt.Decoder
-	encoder *crypt.Encoder
+	decoder *Decoder
+	encoder *Encoder
 }
 
 // Create a new encrypted connection using the given crypt object.
-func New(conn io.ReadWriter, crypt crypt.Crypt) Conn {
+func NewConn(conn io.ReadWriter, crypt Crypt) Conn {
 	return Conn{
 		decoder: crypt.NewDecoder(conn),
 		encoder: crypt.NewEncoder(conn),

@@ -1,4 +1,4 @@
-package conn_test
+package crypt_test
 
 import (
 	"bytes"
@@ -6,7 +6,6 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/binarysoupdev/cryptool/conn"
 	"github.com/binarysoupdev/cryptool/crypt"
 	"github.com/stretchr/testify/assert"
 )
@@ -29,11 +28,11 @@ func TestConnReadWrite(t *testing.T) {
 	BYTES := make([]byte, 100)
 	rand.New(rand.NewSource(0)).Read(BYTES)
 
-	crypt, _ := crypt.NewFromPassword("Password123!")
+	c, _ := crypt.NewFromPassword("Password123!")
 	buffer := &bytes.Buffer{}
 
-	host := conn.New(buffer, crypt)
-	client := conn.New(buffer, crypt)
+	host := crypt.NewConn(buffer, c)
+	client := crypt.NewConn(buffer, c)
 
 	//-- act
 	host.Write(BYTES)
@@ -54,11 +53,11 @@ func TestEncryptConnWithSamePassword(t *testing.T) {
 
 	//-- act
 	go func() {
-		_, err := conn.EncryptHost(host, PASSWORD)
+		_, err := crypt.EncryptHostConn(host, PASSWORD)
 		sync <- err
 	}()
 
-	_, clientErr := conn.EncryptClient(client, PASSWORD)
+	_, clientErr := crypt.EncryptClientConn(client, PASSWORD)
 	hostErr := <-sync
 
 	//-- assert
@@ -76,11 +75,11 @@ func TestEncryptConnWithDifferentPasswords(t *testing.T) {
 
 	//-- act
 	go func() {
-		_, err := conn.EncryptHost(host, PASSWORD1)
+		_, err := crypt.EncryptHostConn(host, PASSWORD1)
 		sync <- err
 	}()
 
-	_, clientErr := conn.EncryptClient(client, PASSWORD2)
+	_, clientErr := crypt.EncryptClientConn(client, PASSWORD2)
 	hostErr := <-sync
 
 	//-- assert
