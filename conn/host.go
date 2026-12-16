@@ -14,25 +14,18 @@ const CHALLENGE_SIZE = 256
 //
 // Note: the password is provided as a function to let calling code decide how it should be collected.
 func EncryptHost(conn io.ReadWriter, password func() string) (Conn, error) {
-	crypt, salt := crypt.NewFromPassword(password())
+	c, salt := crypt.NewFromPassword(password())
 
-	if _, err := conn.Write(salt); err != nil {
-		return Conn{}, err
-	}
+	challenge := append(salt, make([]byte, CHALLENGE_SIZE)...)
+	rand.Read(challenge[crypt.SALT_SIZE:])
+	conn.Write(challenge)
 
-	challenge := make([]byte, CHALLENGE_SIZE)
-	rand.Read(challenge)
-
-	if _, err := conn.Write(challenge); err != nil {
-		return Conn{}, err
-	}
-
-	if err := validateChallenge(conn, crypt); err != nil {
+	if err := validateChallenge(conn, c); err != nil {
 		conn.Write([]byte{1}) // FAIL
 		return Conn{}, err
 	} else {
 		conn.Write([]byte{0}) // SUCCESS
-		return New(conn, crypt), nil
+		return New(conn, c), nil
 	}
 }
 
